@@ -1,0 +1,26 @@
+# dependencies
+node_modules/
+
+# builds and local Cloudflare state
+dist/
+.wrangler/
+.cloudflare/
+*.tsbuildinfo
+
+# secrets (only the example is committed)
+.env*
+!.env.example
+.dev.vars*
+
+# tests
+coverage/
+playwright-report/
+test-results/
+
+# logs and system files
+*.log
+.DS_Store
+
+# local session notes and guides, kept out of the repository
+/context/
+/docs/
