@@ -1,0 +1,105 @@
+# Continuous integration: GitHub runs these checks on every pull request and every push to main.
+# Each job runs on its own fresh Linux machine, in parallel; "CI passed" sums them up.
+# Nothing here uses real secrets: tests run against a throwaway Postgres that lives in memory.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Adds a "Run workflow" button under the Actions tab.
+  workflow_dispatch:
+
+# A newer push to the same branch or PR cancels the run still going for the older one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Read-only access to the repository is all these jobs need.
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint & types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Check formatting (run `npm run format` to fix)
+        run: npx prettier --check .
+      - name: Check the migrations match the tables (run `npm run db:generate` to fix)
+        run: |
+          npm run db:generate
+          test -z "$(git status --porcelain -- drizzle)"
+
+  unit:
+    name: Unit & API tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  e2e:
+    name: E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install the Playwright browser
+        run: npx playwright install --with-deps chromium
+      # Playwright starts `npm run dev:memory` itself (see playwright.config.ts).
+      - run: npm run test:e2e
+      # When a test fails, keep its report, screenshots and trace to download from the run page.
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [checks, unit, build, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fail unless every job passed
+        run: |
+          echo 'Results: ${{ toJSON(needs.*.result) }}'
+          ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
