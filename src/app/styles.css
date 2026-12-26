@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+/* Light mode goes with the Hardwood court, dark mode with Blacktop. */
+:root {
+  color-scheme: light;
+  --page: #f4f6fa;
+  --surface: #ffffff;
+  --ink: #14284b;
+  --muted: #4b5a75;
+  --line: #cfd7e5;
+  --link: #1558c0;
+  --danger: #a8201a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #16181c;
+    --surface: #23272e;
+    --ink: #f4f4f5;
+    --muted: #b6bcc8;
+    --line: #454c58;
+    --link: #8ab8ff;
+    --danger: #ff9a92;
+  }
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-link: var(--link);
+  --color-danger: var(--danger);
+  /* Solid buttons, with white text in both modes. */
+  --color-brand: #1558c0;
+  --color-brand-hover: #10469a;
+}
+
+@layer base {
+  body {
+    background: var(--page);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 2px;
+  }
+}
